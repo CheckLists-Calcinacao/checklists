@@ -695,12 +695,13 @@ function colsDe(it, sec) { return it.cols || sec.cols || [null]; }
 function cadaItem(cl, cb) {
   (cl.secoes || []).forEach((sec, si) => grupos(sec).forEach((g, gi) => g.itens.forEach((a, ii) => cb(sec, si, g, gi, itemObj(a), ii, `${si}-${gi}-${ii}`))));
 }
-function precisaDetalhe(it, v) { return (it.op === 'NSQ' && v === 'Sim') || (it.op === 'CNC' && v === 'Não conforme'); }
-function rotDetalhe(it) { return it.op === 'CNC' ? 'Motivo da não conformidade' : 'Qual?'; }
+function precisaDetalhe(it, v) { return (it.op === 'NSQ' && v === 'Sim') || (it.op === 'CNC' && v === 'Não conforme') || (it.op === 'ONA' && v === 'Não OK'); }
+function rotDetalhe(it) { return it.op === 'CNC' ? 'Motivo da não conformidade' : it.op === 'ONA' ? 'Descreva o problema' : 'Qual?'; }
 /* cor do botão selecionado: Sim/Conforme/Adequado = verde · Não/Não conforme/Falta = vermelho · Excesso/Baixo = amarelo (alerta) */
 /* Sim/Não: verde quando a resposta é a NORMAL para a pergunta, vermelho quando é anormal.
    Normal = "Sim", exceto perguntas marcadas com inv:true no checklists.js e as de "Não/Sim + Qual?" (normal = "Não"). */
-const COR_RESPOSTA = {'Conforme': 'ok', 'Adequado': 'ok', 'Não conforme': 'bad', 'Falta': 'bad', 'Excesso': 'warn', 'Baixo': 'warn'};
+const COR_RESPOSTA = {'Conforme': 'ok', 'Adequado': 'ok', 'Não conforme': 'bad', 'Falta': 'bad', 'Excesso': 'warn', 'Baixo': 'warn',
+  'OK': 'ok', 'Não OK': 'bad', 'Aprovado': 'ok', 'Aprovado com ressalvas': 'warn', 'Reprovado': 'bad'};
 function classeOp(it, v) {
   if (v === 'Sim' || v === 'Não') { const normal = (it.inv || it.op === 'NSQ') ? 'Não' : 'Sim'; return v === normal ? 'ok' : 'bad'; }
   if (it.op === 'SEF' && v === 'Sim') return 'ok';
@@ -719,10 +720,18 @@ function foraDoPadrao(r) {
 function turnoAgora() { const h = new Date().getHours(); return (h >= 7 && h < 19) ? CONFIG.turnos[0] : CONFIG.turnos[1]; }
 function dataTurnoAgora() { const d = new Date(); if (d.getHours() < 7) d.setDate(d.getDate() - 1); return hoje(d); }
 
+/* tablet já marcado pelo nome do aparelho: "Tablet 2", "Tablet 2 - Pulverização" ou só "Pulverização" */
+function tagDoAparelho(cl) {
+  if (!cl.tagAuto) return '';
+  const nome = aparelho().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const sem = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return (cl.tags || []).find(t => { const [a, b] = sem(t).split(' - '); return new RegExp('\\b' + a + '\\b').test(nome) || (b && nome.includes(b)); }) || '';
+}
 function novoRascunho(cl) {
+  const tagAuto = tagDoAparelho(cl);
   return {
-    clId: cl.id, iniciado: new Date().toISOString(),
-    campos: {data: dataTurnoAgora(), turno: turnoAgora(), equipe: '', tag: '', material: ''},
+    clId: cl.id, iniciado: new Date().toISOString(), tagAuto,
+    campos: {data: dataTurnoAgora(), turno: turnoAgora(), equipe: '', tag: tagAuto, material: ''},
     resp: {}, det: {}, obsItem: {}, obs: {}, verif: {}, obsFinal: '',
     calc: {total: '', r25: '', r16: '', amostra: ''},
     responsavel: '', assinatura: '', fotos: {}
@@ -825,7 +834,7 @@ function temConteudo(d) {
   if (!d) return false;
   const cheio = o => Object.values(o || {}).some(v => Array.isArray(v) ? v.length : String(v ?? '').trim() !== '');
   return cheio(d.resp) || cheio(d.det) || cheio(d.obsItem) || cheio(d.obs) || cheio(d.verif) || cheio(d.fotos)
-    || !!(d.campos.equipe || d.campos.tag || d.campos.material) || !!(d.obsFinal || '').trim() || !!(d.responsavel || '').trim()
+    || !!(d.campos.equipe || (d.campos.tag && d.campos.tag !== d.tagAuto) || d.campos.material) || !!(d.obsFinal || '').trim() || !!(d.responsavel || '').trim()
     || !!d.assinatura || ['total', 'r25', 'r16', 'amostra'].some(k => String(d.calc[k] || '').trim());
 }
 function gravarRascunhoAgora() {
@@ -872,7 +881,7 @@ function campoHTML(cl, c) {
   if (c === 'data') return `<div class="field" data-f="data"><label class="lbl">Data</label><input type="date" data-campo-in="data" value="${esc(v)}"></div>`;
   if (c === 'turno') return `<div class="field" data-f="turno"><label class="lbl">Horário</label>${seg(CONFIG.turnos)}</div>`;
   if (c === 'equipe') return `<div class="field" data-f="equipe"><label class="lbl">Equipe</label>${seg(CONFIG.equipes)}</div>`;
-  if (c === 'tag') return `<div class="field" data-f="tag"><label class="lbl">Tag do calcinador</label>${seg(cl.tags)}</div>`;
+  if (c === 'tag') return `<div class="field" data-f="tag" ${cl.tagRotulo ? 'style="grid-column:1/-1"' : ''}><label class="lbl">${esc(cl.tagRotulo || 'Tag do calcinador')}</label>${seg(cl.tags)}</div>`;
   if (c === 'material') return `<div class="field" data-f="material"><label class="lbl">Material</label>${seg(cl.materiais)}</div>`;
   if (c === 'origem') return `<div class="field" data-f="origem" style="grid-column:1/-1" ${F.campos.material === 'Minério' ? '' : 'hidden'}><label class="lbl">Origem do minério</label>${seg(cl.origens)}</div>`;
   return '';
@@ -1012,6 +1021,9 @@ function pendencias(cl) {
         else if (precisaDetalhe(it, v) && !(F.det[k] || '').trim()) p.push({sel: `#it-${key}`, txt: `Item ${it.n} – ${rotDetalhe(it)}`});
       });
     });
+    let ruim = false, kRes = null, itRes = null;
+    cadaItem(cl, (sec, si, g, gi, it, ii, key) => { const v = F.resp[`${key}-0`]; if (it.resultado) { kRes = key; itRes = it; } else if (classeOp(it, v) === 'bad') ruim = true; });
+    if (kRes && ruim && F.resp[`${kRes}-0`] === 'Aprovado') p.push({sel: `#it-${kRes}`, txt: 'Resultado: há item com problema, escolha Aprovado com ressalvas ou Reprovado'});
     cl.secoes.forEach((sec, si) => (sec.verif || []).forEach((v, vi) => { if (!(F.verif[`${si}-${vi}`] || '').trim()) p.push({sel: `[data-vf="${si}-${vi}"]`, txt: 'Verificador'}); }));
     if (cl.croqui && cl.croqui.obrigatorio) CROQUI.forEach(c => { if (!(F.fotos[c.n] || []).length) p.push({sel: `#cq-${c.n}`, txt: `Foto do ponto ${c.n} do croqui`}); });
   }
@@ -1254,7 +1266,7 @@ async function telaReg(id) {
   topo(r.nome, r.id, '', true);
   let h = `<div class="card"><div class="kv">
     <b>Data</b><span>${dataBR(r.campos.data)}</span><b>Horário</b><span>${esc(r.campos.turno)}</span><b>Equipe</b><span>${esc(r.campos.equipe)}</span>
-    ${r.campos.tag ? `<b>Tag</b><span>${esc(r.campos.tag)}</span>` : ''}${r.campos.material ? `<b>Material</b><span>${esc(materialTxt(r.campos))}</span>` : ''}
+    ${r.campos.tag ? `<b>${esc((CL(r.clId) || {}).tagRotulo || 'Tag')}</b><span>${esc(r.campos.tag)}</span>` : ''}${r.campos.material ? `<b>Material</b><span>${esc(materialTxt(r.campos))}</span>` : ''}
     <b>Responsável</b><span>${esc(r.responsavel)}</span><b>Salvo em</b><span>${dtBR(r.finalizado)}</span></div>
     ${painelPDF()}</div>`;
   if (cl && cl.tipo === 'calculo') {
@@ -1342,7 +1354,7 @@ function respTexto(r, sec, it, key) {
 /* ================= PDF ================= */
 function nomeArquivo(r) {
   const cl = CL(r.clId); const c = r.campos; const d = new Date(r.finalizado);
-  const extra = c.tag ? '_' + c.tag : c.material ? '_' + materialTxt(c).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s*–\s*/g, '_').replace(/\s+/g, '-') : '';
+  const extra = c.tag ? '_' + String(c.tag).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s*-\s*/g, '_').replace(/\s+/g, '-') : c.material ? '_' + materialTxt(c).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s*–\s*/g, '_').replace(/\s+/g, '-') : '';
   const turno = (c.turno || '').replace(/\D+/g, '-').replace(/^-|-$/g, '');
   return `${cl ? cl.arquivo : 'Checklist'}${extra}_${c.data}_${turno}_Eq${c.equipe}_${pad(d.getHours())}h${pad(d.getMinutes())}.pdf`;
 }
@@ -1362,10 +1374,10 @@ function gerarPDF(r) {
   doc.setTextColor(20);
   const c = r.campos;
   const info = [['Data', dataBR(c.data), 'Horário', c.turno], ['Equipe', c.equipe, 'Responsável', r.responsavel]];
-  if (c.tag) info.push(['Tag do calcinador', c.tag, 'Salvo em', dtBR(r.finalizado)]);
+  if (c.tag) info.push([(cl && cl.tagRotulo) || 'Tag do calcinador', c.tag, 'Salvo em', dtBR(r.finalizado)]);
   else if (c.material) info.push(['Material', materialTxt(c), 'Salvo em', dtBR(r.finalizado)]);
   else info.push(['Salvo em', dtBR(r.finalizado), 'Tablet', r.tablet || '-']);
-  if (c.tag || c.material) info.push(['Tablet', r.tablet || '-', '', '']);
+  if ((c.tag && !(cl && cl.tagRotulo === 'Tablet')) || c.material) info.push(['Tablet', r.tablet || '-', '', '']);
   doc.autoTable({startY: 30, body: info.map(l => l.map(pdfTxt)), theme: 'grid', margin: {left: M, right: M},
     styles: {fontSize: 9, cellPadding: 1.8, lineColor: [200, 208, 218]},
     columnStyles: {0: {fontStyle: 'bold', fillColor: [241, 245, 249], cellWidth: 32}, 2: {fontStyle: 'bold', fillColor: [241, 245, 249], cellWidth: 32}}});
@@ -1982,7 +1994,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 }
 
 /* ===== compatibilidade e conferência de versão ===== */
-const BUILD = '2.6.0';
+const BUILD = '2.7.0';
 (function () {
   const g = CHECKLISTS.find(c => c.id === 'granulometria');
   if (g) {

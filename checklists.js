@@ -15,6 +15,7 @@
      {op:'CNC'}  Conforme / Não conforme + campo "Motivo"
      {op:'KK'}   K1 / K2
      {op:'AB'}   Adequado / Baixo
+     {op:'ONA'}  OK / Não OK / N/A + campo "Descreva o problema"
      {opcoes:['A','B']}  lista própria de opções
      {inv: true}  pergunta em que o NORMAL é "Não" (ex.: "Há vazamento?"):
                   Não fica verde e Sim fica vermelho. Sem isso, Sim = verde e Não = vermelho.
@@ -22,7 +23,7 @@
      {cols:['Skid','Área do queimador']}  colunas próprias só nessa pergunta
    ===================================================================== */
 
-const VERSAO_APP = '2.6.0';
+const VERSAO_APP = '2.7.0';
 
 const CONFIG = {
   equipes: ['ADM', 'A', 'B', 'C', 'D'],
@@ -36,7 +37,8 @@ const CONFIG = {
 const AREAS = [
   { id: 'calcinacao', nome: 'Calcinadores', cor: '#C2410C' },
   { id: 'pulverizacao', nome: 'Pulverização', cor: '#1D4ED8' },
-  { id: 'granulometria', nome: 'Granulometria', cor: '#0F766E' }
+  { id: 'granulometria', nome: 'Granulometria', cor: '#0F766E' },
+  { id: 'tablets', nome: 'Tablets', cor: '#6D28D9' }
 ];
 
 const OPCOES = {
@@ -45,7 +47,8 @@ const OPCOES = {
   NSQ: ['Não', 'Sim'],
   CNC: ['Conforme', 'Não conforme'],
   KK: ['K1', 'K2'],
-  AB: ['Adequado', 'Baixo']
+  AB: ['Adequado', 'Baixo'],
+  ONA: ['OK', 'Não OK', 'N/A']   // Não OK pede a descrição do problema
 };
 
 const K = ['K1', 'K2'];
@@ -349,6 +352,59 @@ const CHECKLISTS = [
     // origem do minério: só aparece quando o material for Minério
     origens: ['K1 Principal', 'K1 Emergência', 'K1 Parado', 'K2 Principal', 'K2 Emergência', 'K2 Parado'],
     assinatura: false
+  },
+
+  /* ------------------------------------------------------------------ */
+  {
+    id: 'tablet',
+    area: 'tablets',
+    nome: 'Inspeção de Tablet',
+    arquivo: 'Inspecao',
+    sigla: 'TAB',
+    cor: '#6D28D9',
+    campos: ['tag', 'data', 'turno', 'equipe'],
+    tagRotulo: 'Tablet',
+    tags: ['Tablet 1 - Calcinadores', 'Tablet 2 - Pulverização', 'Tablet 3 - Pelotização'],
+    tagAuto: true,     // já vem marcado o tablet cujo nome bate com o nome deste aparelho
+    assinatura: true,
+    obsFinal: true,
+    secoes: [
+      { t: 'Motivo da inspeção', itens: [
+        ['M', 'Motivo', { opcoes: ['Inspeção do turno', 'Entrega', 'Devolução', 'Após ocorrência / dano'] }]
+      ]},
+      { t: 'A - Estado físico', itens: [
+        ['1', 'Tela — Sem trincas, manchas ou riscos que atrapalhem a leitura', { op: 'ONA' }],
+        ['2', 'Toque (touchscreen) — Responde em toda a tela, inclusive cantos', { op: 'ONA' }],
+        ['3', 'Carcaça e capa — Sem rachaduras, deformações ou partes soltas', { op: 'ONA' }],
+        ['4', 'Película de proteção — Íntegra, sem bolhas ou descolamento', { op: 'ONA' }]
+      ]},
+      { t: 'B - Botões, carga e bateria', itens: [
+        ['5', 'Botões — Liga/desliga e volume funcionando', { op: 'ONA' }],
+        ['6', 'Entrada de carga — Sem folga ou dano; carrega normalmente', { op: 'ONA' }],
+        ['7', 'Bateria — Sem estufamento e com carga para o turno', { op: 'ONA' }],
+        ['8', 'Chip — Dados móveis e cartão reconhecidos', { op: 'ONA' }]
+      ]},
+      { t: 'C - Câmeras e áudio', itens: [
+        ['9', 'Câmeras — Frontal e traseira com imagem nítida', { op: 'ONA' }],
+        ['10', 'Som — Alto-falante e microfone funcionando', { op: 'ONA' }]
+      ]},
+      { t: 'D - Conexão e app', itens: [
+        ['11', 'Internet — Conecta ao Wi-Fi e/ou aos dados móveis', { op: 'ONA' }],
+        ['12', 'Data e hora — Corretas e em modo automático', { op: 'ONA' }],
+        ['13', 'App Checklists — Abre pelo atalho, mostra o nome do aparelho e está funcionando normalmente, sem erros', { op: 'ONA' }],
+        ['14', 'Sincronização — App Checklists sincronizado com a nuvem', { op: 'ONA' }]
+      ]},
+      { t: 'E - Acessórios presentes', itens: [
+        ['15', 'Carregador', { opcoes: ['Sim', 'Não', 'N/A'] }],
+        ['16', 'Cabo USB', { opcoes: ['Sim', 'Não', 'N/A'] }],
+        ['17', 'Capa', { opcoes: ['Sim', 'Não', 'N/A'] }],
+        ['18', 'Película', { opcoes: ['Sim', 'Não', 'N/A'] }]
+      ]},
+      { t: 'Resultado da inspeção', itens: [
+        ['R', 'Resultado', { opcoes: ['Aprovado', 'Aprovado com ressalvas', 'Reprovado'], resultado: true,
+          desc: 'Aprovado: todos os itens OK ou N/A.\nAprovado com ressalvas: pode ser usado; descreva o problema em Observações.\nReprovado: retirar de uso e encaminhar para manutenção / TI.' }]
+      ]}
+    ]
   }
 ];
 
