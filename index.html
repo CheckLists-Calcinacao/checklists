@@ -192,7 +192,7 @@ table.ro td.a{white-space:nowrap;font-weight:600}
   <a href="#/mais" data-v="mais"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>Mais</a>
 </nav>
 
-<script src="checklists.js"></script>
+<script src="checklists.js?v=2.7.1"></script>
 <!-- jsPDF 2.5.1 + jspdf-autotable 3.8.2 (MIT) embutidos para não depender de outros arquivos -->
 <script>/** @license
  *
@@ -1368,7 +1368,7 @@ function gerarPDF(r) {
   doc.setFillColor(11, 42, 74); doc.rect(0, 0, W, 24, 'F');
   doc.setFillColor(...cor); doc.rect(0, 24, W, 1.6, 'F');
   doc.setTextColor(255); doc.setFont('helvetica', 'bold'); doc.setFontSize(15);
-  doc.text(pdfTxt((cl.tipo === 'calculo' ? '' : 'CHECK LIST – ') + cl.nome.toUpperCase()), M, 11);
+  doc.text(pdfTxt((cl.tipo === 'calculo' || /^check ?list/i.test(cl.nome) ? '' : 'CHECK LIST – ') + cl.nome.toUpperCase()), M, 11);
   doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.text(pdfTxt(CONFIG.local), M, 18);
   doc.text(pdfTxt('Registro ' + r.id), W - M, 18, {align: 'right'});
   doc.setTextColor(20);
@@ -1994,7 +1994,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 }
 
 /* ===== compatibilidade e conferência de versão ===== */
-const BUILD = '2.7.0';
+const BUILD = '2.7.1';
 (function () {
   const g = CHECKLISTS.find(c => c.id === 'granulometria');
   if (g) {
@@ -2003,9 +2003,17 @@ const BUILD = '2.7.0';
   }
   const v = $('#ver-app'); if (v) v.textContent = 'versão ' + BUILD;
   if (typeof VERSAO_APP !== 'undefined' && VERSAO_APP !== BUILD) {
+    /* versão antiga presa no cache: busca de novo direto do site e recarrega (uma vez só) */
+    let tentou = false; try { tentou = sessionStorage.getItem('rebusca-' + BUILD) === '1'; sessionStorage.setItem('rebusca-' + BUILD, '1'); } catch {}
+    if (!tentou) {
+      Promise.all(['checklists.js', 'checklists.js?v=' + BUILD].map(u => fetch(u, {cache: 'reload'}).catch(() => null)))
+        .then(() => caches && caches.keys ? caches.keys().then(ks => Promise.all(ks.map(k => caches.open(k).then(c => c.keys().then(rs => Promise.all(rs.filter(q => q.url.includes('checklists.js')).map(q => c.delete(q)))))))) : null)
+        .catch(() => {}).then(() => location.reload());
+      return;
+    }
     const aviso = document.createElement('div');
     aviso.style.cssText = 'background:#FEE2E2;color:#991B1B;padding:10px 16px;font-size:14px;font-weight:600;text-align:center';
-    aviso.textContent = `Atualização incompleta: index.html está na versão ${BUILD} e checklists.js na ${VERSAO_APP}. Envie TODOS os arquivos do zip para o GitHub.`;
+    aviso.textContent = `Atualização incompleta: index.html está na versão ${BUILD} e checklists.js na ${VERSAO_APP}. Aguarde 10 minutos e abra de novo; se continuar, confira no GitHub se o checklists.js foi substituído.`;
     document.body.insertBefore(aviso, document.body.firstChild.nextSibling);
   }
 })();

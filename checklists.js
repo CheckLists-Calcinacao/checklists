@@ -23,7 +23,7 @@
      {cols:['Skid','Área do queimador']}  colunas próprias só nessa pergunta
    ===================================================================== */
 
-const VERSAO_APP = '2.7.0';
+const VERSAO_APP = '2.7.1';
 
 const CONFIG = {
   equipes: ['ADM', 'A', 'B', 'C', 'D'],
@@ -35,10 +35,10 @@ const CONFIG = {
 /* Áreas da tela inicial: título, cor da barrinha e ordem.
    Cada checklist (e cada link) diz a sua área no campo "area". */
 const AREAS = [
+  { id: 'tablets', nome: 'Tablets', cor: '#6D28D9' },
   { id: 'calcinacao', nome: 'Calcinadores', cor: '#C2410C' },
   { id: 'pulverizacao', nome: 'Pulverização', cor: '#1D4ED8' },
-  { id: 'granulometria', nome: 'Granulometria', cor: '#0F766E' },
-  { id: 'tablets', nome: 'Tablets', cor: '#6D28D9' }
+  { id: 'granulometria', nome: 'Granulometria', cor: '#0F766E' }
 ];
 
 const OPCOES = {
@@ -358,8 +358,8 @@ const CHECKLISTS = [
   {
     id: 'tablet',
     area: 'tablets',
-    nome: 'Inspeção de Tablet',
-    arquivo: 'Inspecao',
+    nome: 'Checklist do Tablet',
+    arquivo: 'Checklist_Tablet',
     sigla: 'TAB',
     cor: '#6D28D9',
     campos: ['tag', 'data', 'turno', 'equipe'],
