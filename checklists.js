@@ -23,7 +23,7 @@
      {cols:['Skid','Área do queimador']}  colunas próprias só nessa pergunta
    ===================================================================== */
 
-const VERSAO_APP = '2.8.1';
+const VERSAO_APP = '2.8.2';
 
 const CONFIG = {
   equipes: ['ADM', 'A', 'B', 'C', 'D'],

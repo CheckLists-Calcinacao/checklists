@@ -192,7 +192,7 @@ table.ro td.a{white-space:nowrap;font-weight:600}
   <a href="#/mais" data-v="mais"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>Mais</a>
 </nav>
 
-<script src="checklists.js?v=2.8.1"></script>
+<script src="checklists.js?v=2.8.2"></script>
 <!-- jsPDF 2.5.1 + jspdf-autotable 3.8.2 (MIT) embutidos para não depender de outros arquivos -->
 <script>/** @license
  *
@@ -919,7 +919,7 @@ function detHTML(it, k, c) {
 
 function calcHTML() {
   const c = F.calc;
-  const inp = (k, l, req) => `<div class="field" data-f="calc-${k}"><label class="lbl">${l}${req ? '' : ' (opcional)'}</label><div class="unit"><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" data-calc="${k}" value="${esc(c[k])}"><span>g</span></div></div>`;
+  const inp = (k, l, req) => `<div class="field" data-f="calc-${k}"><label class="lbl">${l}</label><div class="unit"><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" data-calc="${k}" value="${esc(c[k])}"><span>g</span></div></div>`;
   return `<div class="card"><h2>Medidas (g)</h2><div class="fields">
       ${inp('total', 'Peso total', true)}${inp('r25', 'Peso retido 25', true)}${inp('r16', 'Peso retido 16', false)}</div>
     <div class="calc-res"><div class="big"><div class="k">% Passante 25</div><div class="v" id="p25">—</div></div>
@@ -1023,7 +1023,7 @@ function pendencias(cl) {
   if (cl.tipo === 'calculo') {
     const r = calcValores(F.calc);
     if (!(r.t > 0)) p.push({sel: '[data-f="calc-total"]', txt: 'Peso total'});
-    if (!isFinite(r.a)) p.push({sel: '[data-f="calc-r25"]', txt: 'Peso retido 25'});
+    if (!isFinite(r.a) && !isFinite(r.b)) p.push({sel: '[data-f="calc-r25"]', txt: 'Peso retido 25 ou 16 (preencha pelo menos um)'});
     if (r.aviso) p.push({sel: '#calc-aviso', txt: r.aviso});
   } else {
     cadaItem(cl, (sec, si, g, gi, it, ii, key) => {
@@ -1054,7 +1054,7 @@ function progresso(cl) {
     Object.entries(porSec).forEach(([si, [t, o]]) => { const el = $('#cnt-' + si); if (el) { el.textContent = `${o}/${t}`; el.classList.toggle('done', o === t); } });
     if (cl.croqui) { const t = CROQUI.length, o = CROQUI.filter(c => (F.fotos[c.n] || []).length).length; tot += t; ok += o;
       const el = $('#cnt-croqui'); if (el) { el.textContent = `${o}/${t} pontos com foto`; el.classList.toggle('done', o === t); } }
-  } else { tot = 2; const r = calcValores(F.calc); ok = (r.t > 0) + isFinite(r.a); }
+  } else { tot = 2; const r = calcValores(F.calc); ok = (r.t > 0) + (isFinite(r.a) || isFinite(r.b)); }
   $('#prog-t').textContent = `${ok}/${tot} respondidos`;
   $('#prog-b').style.width = (tot ? ok / tot * 100 : 0) + '%';
 }
@@ -2006,7 +2006,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 }
 
 /* ===== compatibilidade e conferência de versão ===== */
-const BUILD = '2.8.1';
+const BUILD = '2.8.2';
 (function () {
   const g = CHECKLISTS.find(c => c.id === 'granulometria');
   if (g) {
