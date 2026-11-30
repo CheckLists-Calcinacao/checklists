@@ -192,7 +192,7 @@ table.ro td.a{white-space:nowrap;font-weight:600}
   <a href="#/mais" data-v="mais"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>Mais</a>
 </nav>
 
-<script src="checklists.js?v=2.7.1"></script>
+<script src="checklists.js?v=2.8.0"></script>
 <!-- jsPDF 2.5.1 + jspdf-autotable 3.8.2 (MIT) embutidos para não depender de outros arquivos -->
 <script>/** @license
  *
@@ -919,8 +919,9 @@ function detHTML(it, k, c) {
 
 function calcHTML() {
   const c = F.calc;
-  const inp = (k, l, req) => `<div class="field" data-f="calc-${k}"><label class="lbl">${l}${req ? '' : ' (opcional)'}</label><div class="unit"><input inputmode="decimal" data-calc="${k}" value="${esc(c[k])}" placeholder="0,00"><span>kg</span></div></div>`;
-  return `<div class="card"><h2>Medidas (kg)</h2><div class="fields">
+  const inp = (k, l, req) => `<div class="field" data-f="calc-${k}"><label class="lbl">${l}${req ? '' : ' (opcional)'}</label><div class="unit"><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" data-calc="${k}" value="${esc(c[k])}" placeholder="Ex.: 240"><span>g</span></div></div>`;
+  return `<div class="card"><h2>Medidas (g)</h2>
+    <p class="note" style="margin:0 0 10px">Digite os pesos em <b>gramas</b>, só números inteiros, sem vírgula e sem zero na frente. Ex.: 8530, 240, 550.</p><div class="fields">
       ${inp('total', 'Peso total', true)}${inp('r25', 'Peso retido 25', true)}${inp('r16', 'Peso retido 16', false)}</div>
     <div class="calc-res"><div class="big"><div class="k">% Passante 25</div><div class="v" id="p25">—</div></div>
       <div class="big"><div class="k">% Passante 16</div><div class="v" id="p16">—</div></div></div>
@@ -937,10 +938,12 @@ function calcHTML() {
 function calcValores(c) {
   const t = num(c.total), a = num(c.r25), b = num(c.r16);
   const p25 = (t > 0 && isFinite(a)) ? 1 - a / t : NaN;
-  const p16 = (t > 0 && isFinite(a) && isFinite(b)) ? 1 - (a + b) / t : NaN;
+  const p16 = (t > 0 && isFinite(b)) ? 1 - b / t : NaN;   // mesmo cálculo do 25: 1 − retido 16 ÷ total
   let aviso = '';
-  if (t > 0 && isFinite(a) && a > t) aviso = 'O peso retido 25 é maior que o peso total. Confira os valores.';
-  else if (t > 0 && isFinite(a) && isFinite(b) && a + b > t) aviso = 'A soma dos retidos é maior que o peso total. Confira os valores.';
+  const naoInteiro = ['total', 'r25', 'r16'].find(k => String(c[k] ?? '').trim() !== '' && !/^[1-9][0-9]*$|^0$/.test(String(c[k]).trim()));
+  if (naoInteiro) aviso = 'Use só números inteiros em gramas, sem vírgula e sem zero na frente (ex.: 240).';
+  else if (t > 0 && isFinite(a) && a > t) aviso = 'O peso retido 25 é maior que o peso total. Confira os valores.';
+  else if (t > 0 && isFinite(b) && b > t) aviso = 'O peso retido 16 é maior que o peso total. Confira os valores.';
   return {t, a, b, p25, p16, aviso};
 }
 function calcAtualiza() {
@@ -996,7 +999,17 @@ function ligarEventosForm(cl) {
     else if (d.verif) F.verif[d.verif] = t.value;
     else if (d.of !== undefined) F.obsFinal = t.value;
     else if (d.campoIn) F.campos[d.campoIn] = t.value;
-    else if (d.calc) { F.calc[d.calc] = t.value; calcAtualiza(); }
+    else if (d.calc) {
+      if (d.calc !== 'amostra') {
+        const bruto = t.value, limpo = bruto.replace(/[^0-9]/g, '').replace(/^0+(?=\d)/, '');
+        if (limpo !== bruto) {
+          t.value = limpo;
+          if (/[,.]/.test(bruto)) toast('Sem vírgula: digite o peso em gramas, só números inteiros (ex.: 240)');
+          else if (/^0\d/.test(bruto)) toast('Sem zero na frente: digite o peso em gramas (ex.: 240)');
+        }
+      }
+      F.calc[d.calc] = t.value; calcAtualiza();
+    }
     else if (t.id === 'resp') F.responsavel = t.value;
     else return;
     t.classList.remove('missing'); const m = t.closest('.missing'); if (m && t.value.trim()) m.classList.remove('missing');
@@ -1270,8 +1283,8 @@ async function telaReg(id) {
     <b>Responsável</b><span>${esc(r.responsavel)}</span><b>Salvo em</b><span>${dtBR(r.finalizado)}</span></div>
     ${painelPDF()}</div>`;
   if (cl && cl.tipo === 'calculo') {
-    h += `<div class="card"><table class="ro"><tr><td>Peso total</td><td class="a">${esc(r.calc.total)} kg</td></tr><tr><td>Peso retido 25</td><td class="a">${esc(r.calc.r25)} kg</td></tr>
-      <tr><td>Peso retido 16</td><td class="a">${esc(r.calc.r16 || '—')}${r.calc.r16 ? ' kg' : ''}</td></tr><tr><td>% Passante 25</td><td class="a">${fmtPct(r.calc.p25)}</td></tr>
+    h += `<div class="card"><table class="ro"><tr><td>Peso total</td><td class="a">${esc(r.calc.total)} g</td></tr><tr><td>Peso retido 25</td><td class="a">${esc(r.calc.r25)} g</td></tr>
+      <tr><td>Peso retido 16</td><td class="a">${esc(r.calc.r16 || '—')}${r.calc.r16 ? ' g' : ''}</td></tr><tr><td>% Passante 25</td><td class="a">${fmtPct(r.calc.p25)}</td></tr>
       <tr><td>% Passante 16</td><td class="a">${fmtPct(r.calc.p16)}</td></tr>${r.calc.amostra ? `<tr><td>Amostra / obs.</td><td>${esc(r.calc.amostra)}</td></tr>` : ''}</table></div>`;
     if (r.fotos && r.fotos.gran && r.fotos.gran.length) h += `<div class="card"><h2>Fotos da granulometria</h2><div class="thumbs">${r.fotos.gran.map(f => `<a href="${f.d}" target="_blank" class="thumb"><img src="${f.d}"></a>`).join('')}</div></div>`;
   } else if (cl) {
@@ -1395,7 +1408,7 @@ function gerarPDF(r) {
     headStyles: {fillColor: [22, 64, 110], textColor: 255, fontStyle: 'bold'}};
 
   if (cl.tipo === 'calculo') {
-    const k = v => v === '' || v == null ? '—' : fmtKg(v) + ' kg';
+    const k = v => v === '' || v == null ? '—' : fmtKg(v) + ' g';
     doc.autoTable({...base, startY: y, head: [['Medida', 'Valor']], body: [
       ['Peso total', k(r.calc.total)], ['Peso retido 25', k(r.calc.r25)], ['Peso retido 16', k(r.calc.r16)],
       [{content: '% Passante 25', styles: {fontStyle: 'bold'}}, {content: fmtPct(r.calc.p25), styles: {fontStyle: 'bold'}}],
@@ -1725,7 +1738,7 @@ function linhasRegistro(r) {
   const L = []; const cl = CLR(r); if (!cl) return L; const c = r.campos;
   const b = [r.id, r.nome, dataBR(c.data), c.turno, c.equipe, c.tag || materialTxt(c) || '', r.responsavel, dtBR(r.finalizado)];
   if (cl.tipo === 'calculo') {
-    [['Peso total (kg)', r.calc.total], ['Peso retido 25 (kg)', r.calc.r25], ['Peso retido 16 (kg)', r.calc.r16],
+    [['Peso total (g)', r.calc.total], ['Peso retido 25 (g)', r.calc.r25], ['Peso retido 16 (g)', r.calc.r16],
      ['% Passante 25', isFinite(r.calc.p25) ? String((r.calc.p25 * 100).toFixed(2)).replace('.', ',') : ''], ['% Passante 16', isFinite(r.calc.p16) ? String((r.calc.p16 * 100).toFixed(2)).replace('.', ',') : ''],
      ['Amostra / obs.', r.calc.amostra], ['Fotos', ((r.fotos || {}).gran || []).length + ' foto(s)']].forEach(([k, v]) => L.push([...b, 'Granulometria', '', '', k, '', v ?? '', '']));
     return L;
@@ -1994,7 +2007,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 }
 
 /* ===== compatibilidade e conferência de versão ===== */
-const BUILD = '2.7.1';
+const BUILD = '2.8.0';
 (function () {
   const g = CHECKLISTS.find(c => c.id === 'granulometria');
   if (g) {
