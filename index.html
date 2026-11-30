@@ -192,7 +192,7 @@ table.ro td.a{white-space:nowrap;font-weight:600}
   <a href="#/mais" data-v="mais"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>Mais</a>
 </nav>
 
-<script src="checklists.js?v=2.8.0"></script>
+<script src="checklists.js?v=2.8.1"></script>
 <!-- jsPDF 2.5.1 + jspdf-autotable 3.8.2 (MIT) embutidos para não depender de outros arquivos -->
 <script>/** @license
  *
@@ -919,9 +919,8 @@ function detHTML(it, k, c) {
 
 function calcHTML() {
   const c = F.calc;
-  const inp = (k, l, req) => `<div class="field" data-f="calc-${k}"><label class="lbl">${l}${req ? '' : ' (opcional)'}</label><div class="unit"><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" data-calc="${k}" value="${esc(c[k])}" placeholder="Ex.: 240"><span>g</span></div></div>`;
-  return `<div class="card"><h2>Medidas (g)</h2>
-    <p class="note" style="margin:0 0 10px">Digite os pesos em <b>gramas</b>, só números inteiros, sem vírgula e sem zero na frente. Ex.: 8530, 240, 550.</p><div class="fields">
+  const inp = (k, l, req) => `<div class="field" data-f="calc-${k}"><label class="lbl">${l}${req ? '' : ' (opcional)'}</label><div class="unit"><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" data-calc="${k}" value="${esc(c[k])}"><span>g</span></div></div>`;
+  return `<div class="card"><h2>Medidas (g)</h2><div class="fields">
       ${inp('total', 'Peso total', true)}${inp('r25', 'Peso retido 25', true)}${inp('r16', 'Peso retido 16', false)}</div>
     <div class="calc-res"><div class="big"><div class="k">% Passante 25</div><div class="v" id="p25">—</div></div>
       <div class="big"><div class="k">% Passante 16</div><div class="v" id="p16">—</div></div></div>
@@ -2007,7 +2006,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 }
 
 /* ===== compatibilidade e conferência de versão ===== */
-const BUILD = '2.8.0';
+const BUILD = '2.8.1';
 (function () {
   const g = CHECKLISTS.find(c => c.id === 'granulometria');
   if (g) {
