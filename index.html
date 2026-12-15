@@ -86,6 +86,8 @@ input:focus,textarea:focus,select:focus{outline:3px solid rgba(242,183,5,.5);bor
 .pdf-box{background:#F4F7FB;border:1px solid #D5DDE6;border-radius:12px;padding:14px;margin-top:16px;text-align:left}
 .pdf-st{font-size:14px;color:var(--ink2);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .btn:disabled{opacity:.45}
+.parado-box{background:#FFFBEB;border:1.5px dashed #F59E0B;color:#92400E;border-radius:10px;padding:10px 14px;font-weight:700;font-size:14px;text-align:center}
+.parado-tag{display:inline-block;background:#FEF3C7;color:#92400E;border:1px solid #F59E0B;border-radius:999px;padding:1px 10px;font-size:12px;font-weight:700;margin-left:8px}
 .calc-parado{background:#FFFBEB;border:1.5px solid #F59E0B;color:#92400E;border-radius:10px;padding:12px 14px;font-size:15px;margin-bottom:4px}
 .calc-parado[hidden]{display:none}
 .fmt-lin{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;font-size:14px;color:var(--ink2);font-weight:600}
@@ -194,7 +196,7 @@ table.ro td.a{white-space:nowrap;font-weight:600}
   <a href="#/mais" data-v="mais"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>Mais</a>
 </nav>
 
-<script src="checklists.js?v=2.8.3"></script>
+<script src="checklists.js?v=2.8.4"></script>
 <!-- jsPDF 2.5.1 + jspdf-autotable 3.8.2 (MIT) embutidos para não depender de outros arquivos -->
 <script>/** @license
  *
@@ -695,6 +697,13 @@ function grupos(sec) { return sec.grupos || [{nome: null, itens: sec.itens}]; }
 function itemObj(arr) { const [n, t, o = {}] = arr; return {n, t, ...o}; }
 function opcoesDe(it) { return it.opcoes || OPCOES[it.op || 'SN']; }
 function colsDe(it, sec) { return it.cols || sec.cols || [null]; }
+/* calcinador (K1/K2) a que pertence uma resposta: pela coluna ou pelo nome do grupo ("Forno K2") */
+function unidadeDe(cl, g, c) {
+  const us = (cl && cl.unidades) || []; if (!us.length) return null;
+  if (c && us.includes(c)) return c;
+  return (g && g.nome && us.find(u => new RegExp('\\b' + u + '\\b').test(g.nome))) || null;
+}
+const estaParado = (d, u) => !!(u && d && d.parados && d.parados[u] === 'Parado');
 /* percorre todas as perguntas: cb(sec, si, grupo, gi, item, ii, key) */
 function cadaItem(cl, cb) {
   (cl.secoes || []).forEach((sec, si) => grupos(sec).forEach((g, gi) => g.itens.forEach((a, ii) => cb(sec, si, g, gi, itemObj(a), ii, `${si}-${gi}-${ii}`))));
@@ -859,6 +868,7 @@ async function telaForm(clId) {
   const nomes = nomesUsados();
   let h = `<datalist id="dl-nomes">${nomes.map(n => `<option value="${esc(n)}">`).join('')}</datalist>`;
   h += `<div class="card"><h2>Identificação</h2><div class="fields">${cl.campos.map(c => campoHTML(cl, c)).join('')}</div></div>`;
+  if (cl.unidades) { F.parados = F.parados || {}; h += situacaoHTML(cl); }
   if (cl.croquiRef) h += `<button type="button" class="btn btn-s btn-w" style="margin-bottom:14px" data-croq="">${icCroq} Ver croqui de válvulas (fotos de referência)</button>`;
   if (cl.tipo === 'calculo') h += calcHTML();
   else cl.secoes.forEach((sec, si) => { h += secaoHTML(cl, sec, si); });
@@ -891,29 +901,41 @@ function campoHTML(cl, c) {
   return '';
 }
 
+function situacaoHTML(cl) {
+  return `<div class="card" id="situacao"><h2>Situação dos calcinadores</h2>
+    <p class="note" style="margin:0 0 10px">Se um calcinador estiver parado, marque aqui: as perguntas e o verificador dele saem do checklist.</p>
+    <div class="fields">${cl.unidades.map(u => { const v = F.parados[u] || 'Operando';
+      return `<div class="field"><label class="lbl">Calcinador ${esc(u)}</label><div class="seg">${['Operando', 'Parado'].map(o =>
+        `<button type="button" data-par="${esc(u)}" data-v="${o}" class="${v === o ? 'on ' + (o === 'Parado' ? 'warn' : 'ok') : ''}">${o}</button>`).join('')}</div></div>`; }).join('')}</div></div>`;
+}
 function secaoHTML(cl, sec, si) {
   let h = `<section class="card" id="sec-${si}"><div class="sec-h"><h2>${esc(sec.t)}</h2><span class="cnt" id="cnt-${si}"></span></div>`;
   grupos(sec).forEach((g, gi) => {
-    if (g.nome) h += `<div class="grp">${esc(g.nome)}</div>`;
+    const gPar = estaParado(F, unidadeDe(cl, g, null));
+    if (g.nome) h += `<div class="grp">${esc(g.nome)}${gPar ? ' <span class="parado-tag">Parado</span>' : ''}</div>`;
     g.itens.forEach((a, ii) => {
       const it = itemObj(a); const key = `${si}-${gi}-${ii}`;
       const cols = colsDe(it, sec); const ops = opcoesDe(it);
+      const par = ci => estaParado(F, unidadeDe(cl, g, cols[ci]));
       h += `<div class="item" id="it-${key}"><div class="item-txt"><span class="num">${esc(it.n)}</span>${esc(it.t)}
         ${it.desc ? `<div class="desc">${esc(it.desc)}</div>` : ''}
         ${it.croqui ? `<div><button type="button" class="croq-btn" data-croq="${it.croqui.join(',')}">Ver fotos de referência das válvulas</button></div>` : ''}
 </div>
         <div class="ans">${cols.map((c, ci) => {
           const k = `${key}-${ci}`; const val = F.resp[k];
+          if (par(ci)) return `<div class="col">${c ? `<span class="col-l">${esc(c)}</span>` : ''}<div class="parado-box">Calcinador parado</div></div>`;
           return `<div class="col">${c ? `<span class="col-l">${esc(c)}</span>` : ''}<div class="seg">${ops.map(o =>
             `<button type="button" data-k="${k}" data-v="${esc(o)}" class="${val === o ? 'on ' + classeOp(it, o) : ''}">${esc(o)}</button>`).join('')}</div></div>`;
         }).join('')}</div>
-        ${cols.map((c, ci) => { const k = `${key}-${ci}`; return precisaDetalhe(it, F.resp[k]) ? detHTML(it, k, c) : `<div class="det" id="det-${k}" hidden></div>`; }).join('')}
+        ${cols.map((c, ci) => { const k = `${key}-${ci}`; return precisaDetalhe(it, F.resp[k]) && !par(ci) ? detHTML(it, k, c) : `<div class="det" id="det-${k}" hidden></div>`; }).join('')}
         ${it.obsItem ? `<div class="det"><input type="text" data-oi="${key}" value="${esc(F.obsItem[key] || '')}" placeholder="Observações (opcional)"></div>` : ''}
       </div>`;
     });
   });
   if (sec.obs) h += `<div class="obs"><label class="lbl">Observações / Ações tomadas</label><textarea data-obs="${si}" placeholder="Opcional">${esc(F.obs[si] || '')}</textarea></div>`;
-  if (sec.verif) h += `<div class="verif">${sec.verif.map((v, vi) => `<div data-vf="${si}-${vi}"><label class="lbl">Verificador ${esc(v === 'Verificador' ? '' : v)}</label>
+  if (sec.verif) h += `<div class="verif">${sec.verif.map((v, vi) => estaParado(F, unidadeDe(cl, null, v))
+     ? `<div data-vf="${si}-${vi}"><label class="lbl">Verificador ${esc(v)}</label><div class="parado-box">Calcinador parado</div></div>`
+     : `<div data-vf="${si}-${vi}"><label class="lbl">Verificador ${esc(v === 'Verificador' ? '' : v)}</label>
      <input type="text" list="dl-nomes" autocomplete="off" data-verif="${si}-${vi}" value="${esc(F.verif[`${si}-${vi}`] || '')}" placeholder="Nome"></div>`).join('')}</div>`;
   return h + `</section>`;
 }
@@ -975,6 +997,12 @@ function ligarEventosForm(cl) {
       else { box.hidden = true; box.innerHTML = ''; delete F.det[k]; }
       $(`#it-${si}-${gi}-${ii}`).classList.remove('missing');
       progresso(cl); salvarRascunho();
+    } else if (b.dataset.par) {
+      F.parados = F.parados || {}; F.parados[b.dataset.par] = b.dataset.v;
+      $$(`button[data-par="${b.dataset.par}"]`).forEach(x => x.className = x.dataset.v === b.dataset.v ? 'on ' + (x.dataset.v === 'Parado' ? 'warn' : 'ok') : '');
+      cl.secoes.forEach((sec, si) => { const el = $('#sec-' + si); if (el) el.outerHTML = secaoHTML(cl, sec, si); });
+      progresso(cl); salvarRascunho();
+      toast(b.dataset.v === 'Parado' ? `Calcinador ${b.dataset.par} parado: perguntas dele dispensadas` : `Calcinador ${b.dataset.par} operando: responda as perguntas dele`);
     } else if (b.dataset.campo) {
       F.campos[b.dataset.campo] = b.dataset.v;
       $$(`button[data-campo="${b.dataset.campo}"]`).forEach(x => x.classList.toggle('on', x.dataset.v === b.dataset.v));
@@ -1041,6 +1069,7 @@ function pendencias(cl) {
     cadaItem(cl, (sec, si, g, gi, it, ii, key) => {
       colsDe(it, sec).forEach((c, ci) => {
         const k = `${key}-${ci}`; const v = F.resp[k];
+        if (estaParado(F, unidadeDe(cl, g, c))) return;
         if (!v) p.push({sel: `#it-${key}`, txt: `Item ${it.n}`});
         else if (precisaDetalhe(it, v) && !(F.det[k] || '').trim()) p.push({sel: `#it-${key}`, txt: `Item ${it.n} – ${rotDetalhe(it)}`});
       });
@@ -1048,7 +1077,7 @@ function pendencias(cl) {
     let ruim = false, kRes = null, itRes = null;
     cadaItem(cl, (sec, si, g, gi, it, ii, key) => { const v = F.resp[`${key}-0`]; if (it.resultado) { kRes = key; itRes = it; } else if (classeOp(it, v) === 'bad') ruim = true; });
     if (kRes && ruim && F.resp[`${kRes}-0`] === 'Aprovado') p.push({sel: `#it-${kRes}`, txt: 'Resultado: há item com problema, escolha Aprovado com ressalvas ou Reprovado'});
-    cl.secoes.forEach((sec, si) => (sec.verif || []).forEach((v, vi) => { if (!(F.verif[`${si}-${vi}`] || '').trim()) p.push({sel: `[data-vf="${si}-${vi}"]`, txt: 'Verificador'}); }));
+    cl.secoes.forEach((sec, si) => (sec.verif || []).forEach((v, vi) => { if (!estaParado(F, unidadeDe(cl, null, v)) && !(F.verif[`${si}-${vi}`] || '').trim()) p.push({sel: `[data-vf="${si}-${vi}"]`, txt: 'Verificador'}); }));
     if (cl.croqui && cl.croqui.obrigatorio) CROQUI.forEach(c => { if (!(F.fotos[c.n] || []).length) p.push({sel: `#cq-${c.n}`, txt: `Foto do ponto ${c.n} do croqui`}); });
   }
   if (!(F.responsavel || '').trim()) p.push({sel: '#resp', txt: 'Responsável'});
@@ -1060,7 +1089,9 @@ function progresso(cl) {
   if (cl.tipo !== 'calculo') {
     const porSec = {};
     cadaItem(cl, (sec, si, g, gi, it, ii, key) => colsDe(it, sec).forEach((c, ci) => {
-      porSec[si] = porSec[si] || [0, 0]; porSec[si][0]++; tot++;
+      porSec[si] = porSec[si] || [0, 0];
+      if (estaParado(F, unidadeDe(cl, g, c))) return;
+      porSec[si][0]++; tot++;
       if (F.resp[`${key}-${ci}`]) { porSec[si][1]++; ok++; }
     }));
     Object.entries(porSec).forEach(([si, [t, o]]) => { const el = $('#cnt-' + si); if (el) { el.textContent = `${o}/${t}`; el.classList.toggle('done', o === t); } });
@@ -1088,6 +1119,12 @@ async function finalizar(cl) {
   const rec = JSON.parse(JSON.stringify(F));
   rec.id = `${cl.sigla}-${hoje(agora).replace(/-/g, '')}-${pad(agora.getHours())}${pad(agora.getMinutes())}${pad(agora.getSeconds())}-${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
   rec.finalizado = agora.toISOString(); rec.nome = cl.nome; rec.versao = VERSAO_APP; rec.tablet = aparelho(); rec.sync = 'pendente'; if (cl.secoes) rec.secoes = JSON.parse(JSON.stringify(cl.secoes)); if (cl.croqui) rec.croquiPts = JSON.parse(JSON.stringify(CROQUI));
+  if (cl.unidades) {
+    rec.parados = rec.parados || {};
+    cadaItem(cl, (sec, si, g, gi, it, ii, key) => colsDe(it, sec).forEach((c, ci) => {
+      if (estaParado(rec, unidadeDe(cl, g, c))) { const k = `${key}-${ci}`; rec.resp[k] = 'Parado'; delete rec.det[k]; } }));
+    cl.secoes.forEach((sec, si) => (sec.verif || []).forEach((v, vi) => { if (estaParado(rec, unidadeDe(cl, null, v))) rec.verif[`${si}-${vi}`] = 'Parado'; }));
+  }
   if (cl.tipo === 'calculo' && origemParada(rec.campos)) { rec.calc.total = rec.calc.r25 = rec.calc.r16 = ''; if (rec.fotos) rec.fotos.gran = []; rec.calc.parado = true; }
   if (cl.tipo === 'calculo') { const r = calcValores(rec.calc); rec.calc.p25 = r.p25; rec.calc.p16 = r.p16; }
   await DB.put('registros', rec);
@@ -1292,7 +1329,8 @@ async function telaReg(id) {
   let h = `<div class="card"><div class="kv">
     <b>Data</b><span>${dataBR(r.campos.data)}</span><b>Horário</b><span>${esc(r.campos.turno)}</span><b>Equipe</b><span>${esc(r.campos.equipe)}</span>
     ${r.campos.tag ? `<b>${esc((CL(r.clId) || {}).tagRotulo || 'Tag')}</b><span>${esc(r.campos.tag)}</span>` : ''}${r.campos.material ? `<b>Material</b><span>${esc(materialTxt(r.campos))}</span>` : ''}
-    <b>Responsável</b><span>${esc(r.responsavel)}</span><b>Salvo em</b><span>${dtBR(r.finalizado)}</span></div>
+    <b>Responsável</b><span>${esc(r.responsavel)}</span><b>Salvo em</b><span>${dtBR(r.finalizado)}</span>
+    ${cl && cl.unidades ? `<b>Calcinadores</b><span>${cl.unidades.map(u => `${esc(u)}: ${estaParado(r, u) ? '<b class="tag-warn">Parado</b>' : 'Operando'}`).join(' · ')}</span>` : ''}</div>
     ${painelPDF()}</div>`;
   if (cl && cl.tipo === 'calculo') {
     if (origemParada(r.campos)) h += `<div class="card"><p class="calc-parado" style="margin:0"><b>Calcinador parado:</b> sem amostra, granulometria não realizada.</p></div>`;
@@ -1404,6 +1442,7 @@ function gerarPDF(r) {
   else if (c.material) info.push(['Material', materialTxt(c), 'Salvo em', dtBR(r.finalizado)]);
   else info.push(['Salvo em', dtBR(r.finalizado), 'Tablet', r.tablet || '-']);
   if ((c.tag && !(cl && cl.tagRotulo === 'Tablet')) || c.material) info.push(['Tablet', r.tablet || '-', '', '']);
+  if (cl && cl.unidades) info.push(['Calcinadores', cl.unidades.map(u => `${u}: ${estaParado(r, u) ? 'PARADO' : 'Operando'}`).join('   ·   '), '', '']);
   doc.autoTable({startY: 30, body: info.map(l => l.map(pdfTxt)), theme: 'grid', margin: {left: M, right: M},
     styles: {fontSize: 9, cellPadding: 1.8, lineColor: [200, 208, 218]},
     columnStyles: {0: {fontStyle: 'bold', fillColor: [241, 245, 249], cellWidth: 32}, 2: {fontStyle: 'bold', fillColor: [241, 245, 249], cellWidth: 32}}});
@@ -2024,7 +2063,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 }
 
 /* ===== compatibilidade e conferência de versão ===== */
-const BUILD = '2.8.3';
+const BUILD = '2.8.4';
 (function () {
   const g = CHECKLISTS.find(c => c.id === 'granulometria');
   if (g) {

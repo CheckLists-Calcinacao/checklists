@@ -23,7 +23,7 @@
      {cols:['Skid','Área do queimador']}  colunas próprias só nessa pergunta
    ===================================================================== */
 
-const VERSAO_APP = '2.8.3';
+const VERSAO_APP = '2.8.4';
 
 const CONFIG = {
   equipes: ['ADM', 'A', 'B', 'C', 'D'],
@@ -63,6 +63,7 @@ const CHECKLISTS = [
     sigla: 'FOR',
     cor: '#C2410C',
     campos: ['data', 'turno', 'equipe'],
+    unidades: ['K1', 'K2'],   // calcinador parado: as perguntas e o verificador dele não são pedidos
     assinatura: false,
     secoes: [
       { t: '1 - Verificação do ID FAN', cols: K, verif: K, obs: true, itens: [
