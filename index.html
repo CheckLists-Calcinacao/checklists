@@ -86,6 +86,7 @@ input:focus,textarea:focus,select:focus{outline:3px solid rgba(242,183,5,.5);bor
 .pdf-box{background:#F4F7FB;border:1px solid #D5DDE6;border-radius:12px;padding:14px;margin-top:16px;text-align:left}
 .pdf-st{font-size:14px;color:var(--ink2);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .btn:disabled{opacity:.45}
+.seg button.on.multi{background:#1D4ED8;border-color:#1D4ED8;color:#fff}
 .parado-box{background:#FFFBEB;border:1.5px dashed #F59E0B;color:#92400E;border-radius:10px;padding:10px 14px;font-weight:700;font-size:14px;text-align:center}
 .parado-tag{display:inline-block;background:#FEF3C7;color:#92400E;border:1px solid #F59E0B;border-radius:999px;padding:1px 10px;font-size:12px;font-weight:700;margin-left:8px}
 .calc-parado{background:#FFFBEB;border:1.5px solid #F59E0B;color:#92400E;border-radius:10px;padding:12px 14px;font-size:15px;margin-bottom:4px}
@@ -196,7 +197,7 @@ table.ro td.a{white-space:nowrap;font-weight:600}
   <a href="#/mais" data-v="mais"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>Mais</a>
 </nav>
 
-<script src="checklists.js?v=2.8.4"></script>
+<script src="checklists.js?v=2.8.5"></script>
 <!-- jsPDF 2.5.1 + jspdf-autotable 3.8.2 (MIT) embutidos para não depender de outros arquivos -->
 <script>/** @license
  *
@@ -925,7 +926,7 @@ function secaoHTML(cl, sec, si) {
           const k = `${key}-${ci}`; const val = F.resp[k];
           if (par(ci)) return `<div class="col">${c ? `<span class="col-l">${esc(c)}</span>` : ''}<div class="parado-box">Calcinador parado</div></div>`;
           return `<div class="col">${c ? `<span class="col-l">${esc(c)}</span>` : ''}<div class="seg">${ops.map(o =>
-            `<button type="button" data-k="${k}" data-v="${esc(o)}" class="${val === o ? 'on ' + classeOp(it, o) : ''}">${esc(o)}</button>`).join('')}</div></div>`;
+            `<button type="button" data-k="${k}" data-v="${esc(o)}" class="${it.multi ? (String(val || '').split(', ').includes(o) ? 'on multi' : '') : val === o ? 'on ' + classeOp(it, o) : ''}">${esc(o)}</button>`).join('')}</div></div>`;
         }).join('')}</div>
         ${cols.map((c, ci) => { const k = `${key}-${ci}`; return precisaDetalhe(it, F.resp[k]) && !par(ci) ? detHTML(it, k, c) : `<div class="det" id="det-${k}" hidden></div>`; }).join('')}
         ${it.obsItem ? `<div class="det"><input type="text" data-oi="${key}" value="${esc(F.obsItem[key] || '')}" placeholder="Observações (opcional)"></div>` : ''}
@@ -986,11 +987,19 @@ function ligarEventosForm(cl) {
   app.onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.k) {
-      const k = b.dataset.k; const v = b.dataset.v;
-      F.resp[k] = v;
+      const k = b.dataset.k; let v = b.dataset.v;
       const [si, gi, ii] = k.split('-').map(Number);
       const sec = cl.secoes[si]; const it = itemObj(grupos(sec)[gi].itens[ii]);
-      $$(`button[data-k="${k}"]`).forEach(x => { x.className = x.dataset.v === v ? 'on ' + classeOp(it, v) : ''; });
+      if (it.multi) {   // marca/desmarca; grava na ordem das opções: "A, R"
+        const sel = new Set(String(F.resp[k] || '').split(', ').filter(Boolean));
+        sel.has(v) ? sel.delete(v) : sel.add(v);
+        v = opcoesDe(it).filter(o => sel.has(o)).join(', ');
+        if (v) F.resp[k] = v; else delete F.resp[k];
+        $$(`button[data-k="${k}"]`).forEach(x => { x.className = sel.has(x.dataset.v) ? 'on multi' : ''; });
+      } else {
+        F.resp[k] = v;
+        $$(`button[data-k="${k}"]`).forEach(x => { x.className = x.dataset.v === v ? 'on ' + classeOp(it, v) : ''; });
+      }
       const ci = Number(k.split('-')[3]); const c = colsDe(it, sec)[ci];
       const box = $(`#det-${CSS.escape(k)}`);
       if (precisaDetalhe(it, v)) { if (box.hidden || !box.innerHTML) { box.outerHTML = detHTML(it, k, c); $(`[data-det="${k}"]`).focus(); } }
@@ -1070,7 +1079,7 @@ function pendencias(cl) {
       colsDe(it, sec).forEach((c, ci) => {
         const k = `${key}-${ci}`; const v = F.resp[k];
         if (estaParado(F, unidadeDe(cl, g, c))) return;
-        if (!v) p.push({sel: `#it-${key}`, txt: `Item ${it.n}`});
+        if (!v || (it.multi && !String(v).split(', ').every(x => opcoesDe(it).includes(x)))) p.push({sel: `#it-${key}`, txt: `Item ${it.n}`});
         else if (precisaDetalhe(it, v) && !(F.det[k] || '').trim()) p.push({sel: `#it-${key}`, txt: `Item ${it.n} – ${rotDetalhe(it)}`});
       });
     });
@@ -2063,7 +2072,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 }
 
 /* ===== compatibilidade e conferência de versão ===== */
-const BUILD = '2.8.4';
+const BUILD = '2.8.5';
 (function () {
   const g = CHECKLISTS.find(c => c.id === 'granulometria');
   if (g) {

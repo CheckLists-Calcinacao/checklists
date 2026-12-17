@@ -16,6 +16,7 @@
      {op:'KK'}   K1 / K2
      {op:'AB'}   Adequado / Baixo
      {op:'ONA'}  OK / Não OK / N/A + campo "Descreva o problema"
+     {opcoes:[...], multi:true}  pode marcar mais de uma opção (grava "A, R")
      {opcoes:['A','B']}  lista própria de opções
      {inv: true}  pergunta em que o NORMAL é "Não" (ex.: "Há vazamento?"):
                   Não fica verde e Sim fica vermelho. Sem isso, Sim = verde e Não = vermelho.
@@ -23,7 +24,7 @@
      {cols:['Skid','Área do queimador']}  colunas próprias só nessa pergunta
    ===================================================================== */
 
-const VERSAO_APP = '2.8.4';
+const VERSAO_APP = '2.8.5';
 
 const CONFIG = {
   equipes: ['ADM', 'A', 'B', 'C', 'D'],
@@ -149,7 +150,8 @@ const CHECKLISTS = [
           ['13.4', 'Foi realizada a limpeza dos filtros?'],
           ['13.5', 'Há vazamento de óleo na área das bombas e/ou no 410-TQ-001?', { inv: true }],
           ['13.6', 'Há vazamento de óleo na área dos aquecedores?', { inv: true }],
-          ['13.7', 'Qual o circuito de operação?', { op: 'KK', cols: ['Bomba', 'Aquecedor'] }]
+          ['13.7', 'Qual o circuito de operação?', { opcoes: ['A', 'R', 'B'], multi: true, cols: ['Bomba', 'Aquecedor'],
+            desc: 'Pode marcar mais de uma linha em cada.\nBomba A: 410BC001AME001\nBomba R: 410BC001RME001\nBomba B: 410BC001BME001\nAquecedor A: 410AQ005A\nAquecedor R: 410AQ005R\nAquecedor B: 410AQ005B' }]
         ]},
         { nome: 'Área 711', itens: [
           ['13.8', 'O kit de contenção de óleo se encontra no local?'],
